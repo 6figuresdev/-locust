@@ -21,6 +21,11 @@ export default function Launch() {
     if (!res.ok) return setMsg(j.error || "Scan failed"); if (!j.holdings.length) return setMsg("No priced tokens found in this wallet.");
     setP(j.holdings.map((h) => ({ s: h.symbol, n: h.name, v: h.valueUsd, ch: null, liq: h.liquidityUsd, seed: 1 }))); setLive(true); setSel(0); setSize(Math.round(j.holdings[0].valueUsd)); setTr(1); setMsg("");
   }
+  async function loadEq() {
+    setMsg("Loading tokenized equities…"); const res = await fetch("/api/equities"); const j = await res.json();
+    if (!j.equities?.length) return setMsg("Could not resolve equities. Check your API key.");
+    setP(j.equities.map((h) => ({ s: h.symbol, n: h.name, v: 10000, ch: null, liq: h.liquidityUsd, seed: 1 }))); setLive(true); setSel(0); setSize(10000); setTr(1); setMsg("Sample $10,000 position per equity · verify mints before trusting.");
+  }
   async function connect() { const ph = window.phantom?.solana; if (!ph) return window.open("https://phantom.app", "_blank"); const r = await ph.connect(); const k = r.publicKey.toString(); setAddr(k.slice(0, 4) + "…" + k.slice(-4)); setOwner(k); scan(k); }
   return (
     <div className="shell">
@@ -43,6 +48,7 @@ export default function Launch() {
                 <div className="ic">{x.s[0]}</div><div><b>{x.s}</b><small>{x.n}</small></div>
                 <div style={{ textAlign: "right" }}><b>{usd(x.v)}</b>{x.ch != null ? <small className="up">+{x.ch}%</small> : <small>Liq {usd(x.liq)}</small>}</div>{x.ch != null && <Spark seed={x.seed} />}
               </div>))}
+            <p><button className="pill" onClick={loadEq}>Load tokenized equities (live)</button></p>
             <label>Wallet address (or connect Phantom)</label><div style={{ display: "flex", gap: 8 }}><input value={owner} onChange={(e) => setOwner(e.target.value.trim())} placeholder="Solana address" /><button className="pill" onClick={() => owner && scan(owner)}>Scan</button></div>{msg && <div className="note">{msg}</div>}
             <label>Position size to exit (USD)</label><input type="number" min="100" value={size} onChange={(e) => setSize(Math.max(100, +e.target.value))} />
             <label>Tranches</label><input type="number" min="1" max="20" value={tr} onChange={(e) => setTr(Math.max(1, Math.min(20, +e.target.value)))} />

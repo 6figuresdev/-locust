@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { topPool } from "../../../lib/gecko";
 import eq from "../../../data/equities.json";
 // Reads a wallet's SPL / Token-2022 balances, then prices them and gets liquidity from CoinGecko onchain / GeckoTerminal.
 // Use your own RPC (SOLANA_MAINNET_RPC) - the public endpoint is rate limited.
@@ -28,10 +29,12 @@ export async function GET(req) {
       if (!r.ok) continue;
       for (const t of (await r.json()).data || []) {
         const at = t.attributes, v = Number(at.price_usd || 0) * (bal[at.address] || 0), liq = Number(at.total_reserve_in_usd || 0);
-        if (v >= 1 && liq > 0) out.push({ mint: at.address, symbol: at.symbol, name: at.name, valueUsd: v, liquidityUsd: liq });
+        if (v >= 1) out.push({ mint: at.address, symbol: at.symbol, name: at.name, valueUsd: v, liquidityUsd: liq });
       }
     }
     out.sort((a, b) => b.valueUsd - a.valueUsd);
-    return NextResponse.json({ holdings: out.slice(0, 8) });
+    const top = out.slice(0, 8);
+    await Promise.all(top.map(async (h) => { try { h.liquidityUsd = (await topPool(h.mint)).totalLiquidityUsd; } catch {} }));
+    return NextResponse.json({ holdings: top });
   } catch (e) { return NextResponse.json({ error: e.message }, { status: 502 }); }
 }

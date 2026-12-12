@@ -1,5 +1,10 @@
 [
-  { "symbol": "NVDAx", "name": "Tokenized NVIDIA", "mint": "" },
-  { "symbol": "TSLAx", "name": "Tokenized Tesla", "mint": "" },
-  { "symbol": "AAPLx", "name": "Tokenized Apple", "mint": "" }
+  { "symbol": "NVDAx", "name": "NVIDIA xStock", "mint": "" },
+  { "symbol": "TSLAx", "name": "Tesla xStock", "mint": "" },
+  { "symbol": "AAPLx", "name": "Apple xStock", "mint": "" },
+  { "symbol": "SPYx", "name": "S&P 500 xStock", "mint": "" },
+  { "symbol": "MSFTx", "name": "Microsoft xStock", "mint": "" },
+  { "symbol": "METAx", "name": "Meta xStock", "mint": "" },
+  { "symbol": "GOOGLx", "name": "Alphabet xStock", "mint": "" },
+  { "symbol": "AMZNx", "name": "Amazon xStock", "mint": "" }
 ]

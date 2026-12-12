@@ -26,19 +26,16 @@ export default function Launch() {
     if (!j.equities?.length) return setMsg("Could not resolve equities. Check your API key.");
     setP(j.equities.map((h) => ({ s: h.symbol, n: h.name, v: 10000, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSel(0); setSize(10000); setTr(1); setMsg("Sample $10,000 position per equity · verify mints before trusting.");
   }
+  function save() {
+    setPlan(true);
+    try { const l = JSON.parse(localStorage.getItem("locust.exits") || "[]"); l.unshift({ t: new Date().toISOString(), symbol: p.s, size, tranches: Math.max(tr, a.advised), slipBps: a.slipBps, score: a.score, lossPct: a.lossPct, quote: q?.quotedProceedsUsd ?? null }); localStorage.setItem("locust.exits", JSON.stringify(l.slice(0, 50))); } catch {}
+  }
   async function quote() {
-    setQb(true); setQ(null); const res = await fetch(`/api/quote?mint=${p.mint}&sizeUsd=${size}`); const j = await res.json(); setQ(res.ok ? j : { error: j.error || "Quote failed" }); setQb(false);
+    setQb(true); setQ(null); const res = await fetch(`/api/quote?mint=${p.mint}&sizeUsd=${size}&slippageBps=${(() => { try { return JSON.parse(localStorage.getItem("locust.settings") || "{}").slippageBps || 50; } catch { return 50; } })()}`); const j = await res.json(); setQ(res.ok ? j : { error: j.error || "Quote failed" }); setQb(false);
   }
   async function connect() { const ph = window.phantom?.solana; if (!ph) return window.open("https://phantom.app", "_blank"); const r = await ph.connect(); const k = r.publicKey.toString(); setAddr(k.slice(0, 4) + "…" + k.slice(-4)); setOwner(k); scan(k); }
   return (
-    <div className="shell">
-      <aside className="side glass">
-        <div className="sbrand"><Logo size={34} />LOCUST</div><small>Exitability Intelligence &amp; MEV Protection Protocol</small>
-        <Link className="nav on" href="/launch">Dashboard</Link>
-        {["My Portfolio", "Protected Exits", "Analytics", "Settings"].map((x) => <span key={x} className="nav soon" title="Coming soon">{x}</span>)}
-        <div className="built">Built on <b style={{ color: "var(--fg)" }}>Solana</b></div>
-      </aside>
-      <main>
+    <>
         <div className="head">
           <h2><Letters text="Know your exit." step={30} /><span><Letters text="Protect your execution." delay={600} step={25} /></span></h2>
           <button className="pill" onClick={connect}>{addr || "Connect wallet"}</button>
@@ -72,7 +69,7 @@ export default function Launch() {
               <button className="pill" disabled={!p.mint || qb} onClick={quote} title={p.mint ? "" : "Load live data first"}>{qb ? "Quoting…" : "Get live route quote"}</button>
               {!p.mint && <span className="note"> Load live data to enable</span>}
               {q?.error && <div className="note err">{q.error}</div>}
-              {q?.source && <div className="plan"><b>Jupiter route quote:</b> selling {usd(size)} returns <b>{usd(q.quotedProceedsUsd)}</b> (loss {q.lossPct}% vs reference price) · {q.hops} hop(s) via {q.venues.join(", ") || "n/a"} · modelled loss was {a.lossPct}%.<div className="note">Executable quote at this moment, 50 bps slippage. Reference price from CoinGecko.</div></div>}
+              {q?.source && <div className="plan"><b>Jupiter route quote:</b> selling {usd(size)} returns <b>{usd(q.quotedProceedsUsd)}</b> ({q.lossPct <= 0 ? Math.abs(q.lossPct) + "% above reference price" : "loss " + q.lossPct + "% vs reference price"}) · {q.hops} hop(s) via {q.venues.join(", ") || "n/a"} · modelled loss was {a.lossPct}%.<div className="note">Executable quote at this moment, 50 bps slippage. Reference price from CoinGecko.</div></div>}
             </div>
           </section>
         </div>
@@ -84,13 +81,12 @@ export default function Launch() {
               <div><div className="num">3</div><b>Intelligent Exit Engine</b><p>Optimize and execute your sell with confidence.</p></div>
             </div></section>
           <section className="card"><h3>Execute Protected Exit</h3><p>Sell with confidence, backed by LOCUST.</p>
-            <p style={{ marginTop: 14 }}><button className="btn big" onClick={() => setPlan(true)}>⚡ Sell with Protection →</button></p>
+            <p style={{ marginTop: 14 }}><button className="btn big" onClick={save}>⚡ Sell with Protection →</button></p>
             <div className="checks"><span><i>✓</i> Slippage Guard</span><span><i>✓</i> MEV Shield</span><span><i>✓</i> Verified Report</span></div>
             {plan && <div className="plan"><b>Execution plan</b><br />Sell {usd(size)} of {p.s} in <b>{Math.max(tr, a.advised)}</b> tranche(s) · slippage guard <b>{a.slipBps} bps</b> · best route at quote time · private bundle submission with tip · hash-anchored report.<div className="note">Live execution is not enabled in this build. It needs wallet signing and route quotes; this shows the plan LOCUST would run.</div></div>}
           </section>
         </div>
         <div className="foot glass"><span>LOCUST · Real-time protection for tokenized equities on Solana</span><span>Data: {live ? "live (CoinGecko / GeckoTerminal)" : "sample"} · MEV figures are modelled estimates</span></div>
-      </main>
-    </div>
+      </>
   );
 }

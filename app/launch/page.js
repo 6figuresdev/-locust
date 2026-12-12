@@ -13,18 +13,21 @@ const SAMPLE = [
 ];
 export default function Launch() {
   const [P, setP] = useState(SAMPLE); const [live, setLive] = useState(false); const [msg, setMsg] = useState(""); const [owner, setOwner] = useState(""); const [sel, setSel] = useState(0); const [size, setSize] = useState(SAMPLE[0].v); const [tr, setTr] = useState(1);
-  const [plan, setPlan] = useState(false); const [addr, setAddr] = useState("");
+  const [q, setQ] = useState(null); const [qb, setQb] = useState(false); const [plan, setPlan] = useState(false); const [addr, setAddr] = useState("");
   const p = P[sel]; const a = useMemo(() => analyze({ sizeUsd: size, liquidityUsd: p.liq, tranches: tr }), [size, tr, p]);
-  const pick = (i) => { setSel(i); setSize(P[i].v); setTr(1); setPlan(false); };
+  const pick = (i) => { setSel(i); setSize(Math.round(P[i].v)); setTr(1); setPlan(false); setQ(null); };
   async function scan(o) {
     setMsg("Scanning wallet…"); const res = await fetch("/api/wallet?owner=" + o); const j = await res.json();
     if (!res.ok) return setMsg(j.error || "Scan failed"); if (!j.holdings.length) return setMsg("No priced tokens found in this wallet.");
-    setP(j.holdings.map((h) => ({ s: h.symbol, n: h.name, v: h.valueUsd, ch: null, liq: h.liquidityUsd, seed: 1 }))); setLive(true); setSel(0); setSize(Math.round(j.holdings[0].valueUsd)); setTr(1); setMsg("");
+    setP(j.holdings.map((h) => ({ s: h.symbol, n: h.name, v: h.valueUsd, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSel(0); setSize(Math.round(j.holdings[0].valueUsd)); setTr(1); setMsg("");
   }
   async function loadEq() {
     setMsg("Loading tokenized equities…"); const res = await fetch("/api/equities"); const j = await res.json();
     if (!j.equities?.length) return setMsg("Could not resolve equities. Check your API key.");
-    setP(j.equities.map((h) => ({ s: h.symbol, n: h.name, v: 10000, ch: null, liq: h.liquidityUsd, seed: 1 }))); setLive(true); setSel(0); setSize(10000); setTr(1); setMsg("Sample $10,000 position per equity · verify mints before trusting.");
+    setP(j.equities.map((h) => ({ s: h.symbol, n: h.name, v: 10000, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSel(0); setSize(10000); setTr(1); setMsg("Sample $10,000 position per equity · verify mints before trusting.");
+  }
+  async function quote() {
+    setQb(true); setQ(null); const res = await fetch(`/api/quote?mint=${p.mint}&sizeUsd=${size}`); const j = await res.json(); setQ(res.ok ? j : { error: j.error || "Quote failed" }); setQb(false);
   }
   async function connect() { const ph = window.phantom?.solana; if (!ph) return window.open("https://phantom.app", "_blank"); const r = await ph.connect(); const k = r.publicKey.toString(); setAddr(k.slice(0, 4) + "…" + k.slice(-4)); setOwner(k); scan(k); }
   return (
@@ -48,7 +51,7 @@ export default function Launch() {
                 <div className="ic">{x.s[0]}</div><div><b>{x.s}</b><small>{x.n}</small></div>
                 <div style={{ textAlign: "right" }}><b>{usd(x.v)}</b>{x.ch != null ? <small className="up">+{x.ch}%</small> : <small>Liq {usd(x.liq)}</small>}</div>{x.ch != null && <Spark seed={x.seed} />}
               </div>))}
-            <p><button className="pill" onClick={loadEq}>Load tokenized equities (live)</button></p>
+            <p style={{ marginTop: 14 }}><button className="pill" onClick={loadEq}>Load tokenized equities (live)</button></p>
             <label>Wallet address (or connect Phantom)</label><div style={{ display: "flex", gap: 8 }}><input value={owner} onChange={(e) => setOwner(e.target.value.trim())} placeholder="Solana address" /><button className="pill" onClick={() => owner && scan(owner)}>Scan</button></div>{msg && <div className="note">{msg}</div>}
             <label>Position size to exit (USD)</label><input type="number" min="100" value={size} onChange={(e) => setSize(Math.max(100, +e.target.value))} />
             <label>Tranches</label><input type="number" min="1" max="20" value={tr} onChange={(e) => setTr(Math.max(1, Math.min(20, +e.target.value)))} />
@@ -65,6 +68,12 @@ export default function Launch() {
               </div>
             </div>
             <div className="verdict">{a.verdict}</div>
+            <div style={{ marginTop: 14 }}>
+              <button className="pill" disabled={!p.mint || qb} onClick={quote} title={p.mint ? "" : "Load live data first"}>{qb ? "Quoting…" : "Get live route quote"}</button>
+              {!p.mint && <span className="note"> Load live data to enable</span>}
+              {q?.error && <div className="note err">{q.error}</div>}
+              {q?.source && <div className="plan"><b>Jupiter route quote:</b> selling {usd(size)} returns <b>{usd(q.quotedProceedsUsd)}</b> (loss {q.lossPct}% vs reference price) · {q.hops} hop(s) via {q.venues.join(", ") || "n/a"} · modelled loss was {a.lossPct}%.<div className="note">Executable quote at this moment, 50 bps slippage. Reference price from CoinGecko.</div></div>}
+            </div>
           </section>
         </div>
         <div className="bottom">

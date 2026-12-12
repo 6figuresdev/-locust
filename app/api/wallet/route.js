@@ -34,7 +34,7 @@ export async function GET(req) {
     }
     out.sort((a, b) => b.valueUsd - a.valueUsd);
     const top = out.slice(0, 8);
-    await Promise.all(top.map(async (h) => { try { h.liquidityUsd = (await topPool(h.mint)).totalLiquidityUsd; } catch {} }));
+    await Promise.all(top.map(async (h) => { try { h.liquidityUsd = (await topPool(h.mint)).top3LiquidityUsd; } catch {} }));
     return NextResponse.json({ holdings: top });
   } catch (e) { return NextResponse.json({ error: e.message }, { status: 502 }); }
 }

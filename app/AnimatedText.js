@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+// Each word is an unbreakable unit, so a word can never split across lines.
 export function Letters({ text, delay = 100, step = 45 }) {
-  return <>{text.split("").map((c, i) => <span key={i} className="ch" style={{ animationDelay: `${delay + i * step}ms` }}>{c === " " ? "\u00a0" : c}</span>)}</>;
+  let n = 0;
+  return <>{text.split(" ").map((w, wi) => (<span key={wi}>{wi > 0 && " "}<span style={{ display: "inline-block", whiteSpace: "nowrap" }}>{w.split("").map((c, i) => <span key={i} className="ch" style={{ animationDelay: `${delay + n++ * step}ms` }}>{c}</span>)}</span></span>))}</>;
 }
 export function Words({ text, delay = 0, step = 90 }) {
   return <>{text.split(" ").map((w, i) => <span key={i} className="w" style={{ animationDelay: `${delay + i * step}ms` }}>{w}</span>)}</>;

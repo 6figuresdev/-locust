@@ -4,6 +4,7 @@ import Link from "next/link";
 import { analyze } from "../../lib/mev";
 import { Logo, Gauge, Spark } from "../ui";
 import { Letters } from "../AnimatedText";
+import Execute from "./Execute";
 const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
 // Sample portfolio until wallet scan + live pools are wired in.
 const SAMPLE = [
@@ -13,18 +14,18 @@ const SAMPLE = [
 ];
 export default function Launch() {
   const [P, setP] = useState(SAMPLE); const [live, setLive] = useState(false); const [msg, setMsg] = useState(""); const [owner, setOwner] = useState(""); const [sel, setSel] = useState(0); const [size, setSize] = useState(SAMPLE[0].v); const [tr, setTr] = useState(1);
-  const [q, setQ] = useState(null); const [qb, setQb] = useState(false); const [plan, setPlan] = useState(false); const [addr, setAddr] = useState("");
+  const [wallet, setWallet] = useState(""); const [src, setSrc] = useState("sample"); const [q, setQ] = useState(null); const [qb, setQb] = useState(false); const [plan, setPlan] = useState(false); const [addr, setAddr] = useState("");
   const p = P[sel]; const a = useMemo(() => analyze({ sizeUsd: size, liquidityUsd: p.liq, tranches: tr }), [size, tr, p]);
   const pick = (i) => { setSel(i); setSize(Math.round(P[i].v)); setTr(1); setPlan(false); setQ(null); };
   async function scan(o) {
     setMsg("Scanning wallet…"); const res = await fetch("/api/wallet?owner=" + o); const j = await res.json();
     if (!res.ok) return setMsg(j.error || "Scan failed"); if (!j.holdings.length) return setMsg("No priced tokens found in this wallet.");
-    setP(j.holdings.map((h) => ({ s: h.symbol, n: h.name, v: h.valueUsd, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSel(0); setSize(Math.round(j.holdings[0].valueUsd)); setTr(1); setMsg("");
+    setP(j.holdings.map((h) => ({ s: h.symbol, n: h.name, v: h.valueUsd, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSrc("wallet"); setSel(0); setSize(Math.round(j.holdings[0].valueUsd)); setTr(1); setMsg("");
   }
   async function loadEq() {
     setMsg("Loading tokenized equities…"); const res = await fetch("/api/equities"); const j = await res.json();
     if (!j.equities?.length) return setMsg("Could not resolve equities. Check your API key.");
-    setP(j.equities.map((h) => ({ s: h.symbol, n: h.name, v: 10000, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSel(0); setSize(10000); setTr(1); setMsg("Sample $10,000 position per equity · verify mints before trusting.");
+    setP(j.equities.map((h) => ({ s: h.symbol, n: h.name, v: 10000, ch: null, liq: h.liquidityUsd, seed: 1, mint: h.mint }))); setLive(true); setSrc("equities"); setSel(0); setSize(10000); setTr(1); setMsg("Sample $10,000 position per equity · verify mints before trusting.");
   }
   function save() {
     setPlan(true);
@@ -33,7 +34,7 @@ export default function Launch() {
   async function quote() {
     setQb(true); setQ(null); const res = await fetch(`/api/quote?mint=${p.mint}&sizeUsd=${size}&slippageBps=${(() => { try { return JSON.parse(localStorage.getItem("locust.settings") || "{}").slippageBps || 50; } catch { return 50; } })()}`); const j = await res.json(); setQ(res.ok ? j : { error: j.error || "Quote failed" }); setQb(false);
   }
-  async function connect() { const ph = window.phantom?.solana; if (!ph) return window.open("https://phantom.app", "_blank"); const r = await ph.connect(); const k = r.publicKey.toString(); setAddr(k.slice(0, 4) + "…" + k.slice(-4)); setOwner(k); scan(k); }
+  async function connect() { const ph = window.phantom?.solana; if (!ph) return window.open("https://phantom.app", "_blank"); const r = await ph.connect(); const k = r.publicKey.toString(); setAddr(k.slice(0, 4) + "…" + k.slice(-4)); setOwner(k); setWallet(k); scan(k); }
   return (
     <>
         <div className="head">
@@ -83,7 +84,7 @@ export default function Launch() {
           <section className="card"><h3>Execute Protected Exit</h3><p>Sell with confidence, backed by LOCUST.</p>
             <p style={{ marginTop: 14 }}><button className="btn big" onClick={save}>⚡ Sell with Protection →</button></p>
             <div className="checks"><span><i>✓</i> Slippage Guard</span><span><i>✓</i> MEV Shield</span><span><i>✓</i> Verified Report</span></div>
-            {plan && <div className="plan"><b>Execution plan</b><br />Sell {usd(size)} of {p.s} in <b>{Math.max(tr, a.advised)}</b> tranche(s) · slippage guard <b>{a.slipBps} bps</b> · best route at quote time · private bundle submission with tip · hash-anchored report.<div className="note">Live execution is not enabled in this build. It needs wallet signing and route quotes; this shows the plan LOCUST would run.</div></div>}
+            {plan && <div className="plan"><b>Execution plan</b><br />Sell {usd(size)} of {p.s} in <b>{Math.max(tr, a.advised)}</b> tranche(s) · slippage guard <b>{a.slipBps} bps</b> · best route at quote time · private bundle submission with tip · hash-anchored report.{wallet && src === "wallet" && owner === wallet && p.mint ? <Execute key={p.mint + size + tr} p={p} amountUsd={size / Math.max(tr, a.advised)} wallet={wallet} /> : <div className="note">To execute: connect Phantom, scan your wallet and pick a token you hold. Experimental.</div>}</div>}
           </section>
         </div>
         <div className="foot glass"><span>LOCUST · Real-time protection for tokenized equities on Solana</span><span>Data: {live ? "live (CoinGecko / GeckoTerminal)" : "sample"} · MEV figures are modelled estimates</span></div>
